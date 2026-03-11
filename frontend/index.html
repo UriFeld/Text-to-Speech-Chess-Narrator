@@ -1,0 +1,1516 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Chess Narrator</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,700;1,400&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@300;400;500&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --ivory: #f5f0e8;
+      --cream: #ede8dc;
+      --parchment: #d4c9b0;
+      --ink: #1a1612;
+      --ink-light: #3d352a;
+      --accent: #8b1a1a;
+      --accent-gold: #c9932a;
+      --white-sq: #f0d9b5;
+      --black-sq: #b58863;
+      --border: #2a2218;
+      --move-bg: #f8f4ec;
+      --highlight: rgba(201, 147, 42, 0.15);
+      --active: rgba(139, 26, 26, 0.12);
+    }
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      background: var(--ink);
+      color: var(--ivory);
+      font-family: 'IBM Plex Sans', sans-serif;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* Decorative background */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background:
+        repeating-linear-gradient(
+          45deg,
+          transparent,
+          transparent 60px,
+          rgba(255,255,255,0.012) 60px,
+          rgba(255,255,255,0.012) 61px
+        );
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .app {
+      position: relative;
+      z-index: 1;
+      display: grid;
+      grid-template-rows: auto 1fr;
+      min-height: 100vh;
+    }
+
+    /* ── Header ── */
+    header {
+      border-bottom: 1px solid rgba(201, 147, 42, 0.3);
+      padding: 1.5rem 2rem;
+      display: flex;
+      align-items: center;
+      gap: 1.5rem;
+      background: rgba(26, 22, 18, 0.95);
+      backdrop-filter: blur(10px);
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+
+    .logo {
+      font-family: 'Playfair Display', serif;
+      font-size: 1.6rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: var(--ivory);
+    }
+
+    .logo span {
+      color: var(--accent-gold);
+    }
+
+    .logo-piece {
+      font-size: 2rem;
+      line-height: 1;
+    }
+
+    header p {
+      color: var(--parchment);
+      font-size: 0.8rem;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      margin-left: auto;
+      font-weight: 300;
+    }
+
+    /* ── Layout ── */
+    main {
+      display: grid;
+      grid-template-columns: 360px 1fr;
+      gap: 0;
+      height: calc(100vh - 73px);
+    }
+
+    /* ── Sidebar ── */
+    .sidebar {
+      background: rgba(26, 22, 18, 0.98);
+      border-right: 1px solid rgba(201, 147, 42, 0.2);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .sidebar-section {
+      padding: 1.5rem;
+      border-bottom: 1px solid rgba(255,255,255,0.06);
+    }
+
+    .sidebar-section h3 {
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 0.65rem;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      color: var(--accent-gold);
+      margin-bottom: 1rem;
+    }
+
+    /* Upload area */
+    .upload-zone {
+      border: 1.5px dashed rgba(201, 147, 42, 0.4);
+      border-radius: 4px;
+      padding: 1.5rem 1rem;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.2s;
+      position: relative;
+    }
+
+    .upload-zone:hover, .upload-zone.drag-over {
+      border-color: var(--accent-gold);
+      background: rgba(201, 147, 42, 0.05);
+    }
+
+    .upload-zone input {
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+      cursor: pointer;
+      width: 100%;
+      height: 100%;
+    }
+
+    .upload-icon { font-size: 1.5rem; margin-bottom: 0.5rem; }
+
+    .upload-zone p {
+      font-size: 0.78rem;
+      color: var(--parchment);
+      line-height: 1.5;
+    }
+
+    .upload-zone strong {
+      color: var(--accent-gold);
+      font-weight: 500;
+    }
+
+    /* Paste area */
+    .paste-area {
+      width: 100%;
+      background: rgba(255,255,255,0.04);
+      border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 4px;
+      color: var(--ivory);
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 0.72rem;
+      padding: 0.75rem;
+      resize: vertical;
+      min-height: 100px;
+      max-height: 180px;
+      transition: border-color 0.2s;
+    }
+
+    .paste-area:focus {
+      outline: none;
+      border-color: rgba(201, 147, 42, 0.5);
+    }
+
+    .paste-area::placeholder { color: rgba(245,240,232,0.25); }
+
+    /* Sample games */
+    .sample-list {
+      display: flex;
+      flex-direction: column;
+      gap: 0.4rem;
+      max-height: 160px;
+      overflow-y: auto;
+    }
+
+    .sample-list::-webkit-scrollbar { width: 3px; }
+    .sample-list::-webkit-scrollbar-track { background: transparent; }
+    .sample-list::-webkit-scrollbar-thumb { background: rgba(201,147,42,0.3); border-radius: 2px; }
+
+    .sample-btn {
+      background: rgba(255,255,255,0.04);
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 3px;
+      color: var(--parchment);
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 0.7rem;
+      padding: 0.5rem 0.75rem;
+      text-align: left;
+      cursor: pointer;
+      transition: all 0.15s;
+      white-space: normal;
+      word-break: break-word;
+      line-height: 1.4;
+    }
+
+    .sample-btn:hover {
+      border-color: rgba(201, 147, 42, 0.4);
+      color: var(--ivory);
+      background: rgba(201, 147, 42, 0.07);
+    }
+
+    .no-samples {
+      font-size: 0.72rem;
+      color: rgba(245,240,232,0.35);
+      font-style: italic;
+      text-align: center;
+      padding: 0.5rem;
+    }
+
+    /* Voice selector */
+    .voice-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.4rem;
+    }
+
+    .voice-btn {
+      background: rgba(255,255,255,0.04);
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 3px;
+      color: var(--parchment);
+      font-size: 0.72rem;
+      padding: 0.5rem;
+      cursor: pointer;
+      transition: all 0.15s;
+      text-align: center;
+    }
+
+    .voice-btn:hover { border-color: rgba(201,147,42,0.4); color: var(--ivory); }
+    .voice-btn.active {
+      border-color: var(--accent-gold);
+      background: rgba(201, 147, 42, 0.12);
+      color: var(--accent-gold);
+    }
+
+    .voice-flag { display: block; font-size: 1rem; margin-bottom: 0.2rem; }
+    .voice-name { font-family: 'IBM Plex Mono', monospace; font-size: 0.65rem; }
+
+    /* Load button */
+    .load-btn {
+      width: 100%;
+      background: var(--accent-gold);
+      color: var(--ink);
+      border: none;
+      border-radius: 3px;
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 0.75rem;
+      font-weight: 500;
+      letter-spacing: 0.1em;
+      padding: 0.8rem;
+      cursor: pointer;
+      transition: all 0.2s;
+      text-transform: uppercase;
+    }
+
+    .load-btn:hover:not(:disabled) {
+      background: #d9a33a;
+      transform: translateY(-1px);
+    }
+
+    .load-btn:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    /* ── Content area ── */
+    .content {
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      background: #13100d;
+    }
+
+    /* Empty state */
+    .empty-state {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 1rem;
+      color: rgba(245,240,232,0.2);
+      padding: 2rem;
+    }
+
+    .empty-icon {
+      font-size: 5rem;
+      line-height: 1;
+      filter: grayscale(1) opacity(0.3);
+    }
+
+    .empty-state h2 {
+      font-family: 'Playfair Display', serif;
+      font-size: 1.4rem;
+      font-weight: 400;
+      color: rgba(245,240,232,0.25);
+    }
+
+    .empty-state p {
+      font-size: 0.8rem;
+      letter-spacing: 0.05em;
+      color: rgba(245,240,232,0.15);
+    }
+
+    /* Game loaded view */
+    .game-view {
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+      overflow: hidden;
+    }
+
+    /* Game header */
+    .game-header {
+      padding: 1.5rem 2rem;
+      border-bottom: 1px solid rgba(255,255,255,0.06);
+      background: rgba(26, 22, 18, 0.6);
+    }
+
+    .players {
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+      margin-bottom: 0.75rem;
+    }
+
+    .player {
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+    }
+
+    .player-color {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      border: 2px solid rgba(255,255,255,0.2);
+      flex-shrink: 0;
+    }
+
+    .player-color.white { background: #f5f0e8; }
+    .player-color.black { background: #2a2218; }
+
+    .player-name {
+      font-family: 'Playfair Display', serif;
+      font-size: 1.1rem;
+      color: var(--ivory);
+    }
+
+    .vs {
+      color: rgba(245,240,232,0.25);
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 0.75rem;
+    }
+
+    .game-meta {
+      display: flex;
+      gap: 1.5rem;
+      flex-wrap: wrap;
+    }
+
+    .meta-item {
+      font-size: 0.72rem;
+      color: var(--parchment);
+      letter-spacing: 0.04em;
+    }
+
+    .meta-item strong {
+      color: var(--accent-gold);
+      font-weight: 400;
+      font-family: 'IBM Plex Mono', monospace;
+      margin-right: 0.3rem;
+      font-size: 0.65rem;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+    }
+
+    /* Playback bar */
+    .playback-bar {
+      padding: 1rem 2rem;
+      background: rgba(26, 22, 18, 0.8);
+      border-bottom: 1px solid rgba(255,255,255,0.06);
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+    }
+
+    .play-btn {
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      border: 1.5px solid var(--accent-gold);
+      background: transparent;
+      color: var(--accent-gold);
+      font-size: 1rem;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: all 0.15s;
+      flex-shrink: 0;
+    }
+
+    .play-btn:hover { background: rgba(201,147,42,0.1); }
+    .play-btn:disabled { opacity: 0.3; cursor: not-allowed; }
+
+    .play-btn.playing {
+      background: var(--accent-gold);
+      color: var(--ink);
+    }
+
+    .nav-btn {
+      width: 34px;
+      height: 34px;
+      border-radius: 3px;
+      border: 1px solid rgba(255,255,255,0.1);
+      background: transparent;
+      color: var(--parchment);
+      font-size: 0.9rem;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: all 0.15s;
+      flex-shrink: 0;
+    }
+
+    .nav-btn:hover:not(:disabled) { border-color: rgba(201,147,42,0.4); color: var(--ivory); }
+    .nav-btn:disabled { opacity: 0.25; cursor: not-allowed; }
+
+    .progress-track {
+      flex: 1;
+      height: 3px;
+      background: rgba(255,255,255,0.08);
+      border-radius: 2px;
+      position: relative;
+      cursor: pointer;
+    }
+
+    .progress-fill {
+      height: 100%;
+      background: var(--accent-gold);
+      border-radius: 2px;
+      transition: width 0.15s;
+    }
+
+    .move-counter {
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 0.72rem;
+      color: var(--parchment);
+      white-space: nowrap;
+      min-width: 70px;
+      text-align: right;
+    }
+
+    .playback-speed {
+      background: rgba(255,255,255,0.05);
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 3px;
+      color: var(--parchment);
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 0.7rem;
+      padding: 0.3rem 0.5rem;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+
+    .playback-speed:hover { border-color: rgba(201,147,42,0.4); }
+
+    /* Now playing */
+    .now-playing {
+      padding: 0.75rem 2rem;
+      background: rgba(139, 26, 26, 0.08);
+      border-bottom: 1px solid rgba(139,26,26,0.15);
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      min-height: 48px;
+    }
+
+    .now-playing-dot {
+      width: 8px;
+      height: 8px;
+      background: var(--accent);
+      border-radius: 50%;
+      animation: pulse 1.2s ease-in-out infinite;
+      flex-shrink: 0;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.4; transform: scale(0.7); }
+    }
+
+    .now-playing-text {
+      font-family: 'Playfair Display', serif;
+      font-size: 1rem;
+      font-style: italic;
+      color: var(--ivory);
+    }
+
+    .now-playing-label {
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 0.6rem;
+      text-transform: uppercase;
+      letter-spacing: 0.15em;
+      color: var(--accent);
+      margin-right: 0.25rem;
+    }
+
+    /* Moves list */
+    .game-body {
+      display: flex;
+      flex: 1;
+      overflow: hidden;
+    }
+
+    .moves-container {
+      flex: 1;
+      overflow-y: auto;
+      padding: 1rem 1.5rem;
+      border-left: 1px solid rgba(255,255,255,0.06);
+    }
+
+    .moves-container::-webkit-scrollbar { width: 4px; }
+    .moves-container::-webkit-scrollbar-track { background: transparent; }
+    .moves-container::-webkit-scrollbar-thumb { background: rgba(201,147,42,0.2); border-radius: 2px; }
+
+    .moves-grid {
+      display: grid;
+      grid-template-columns: 40px 1fr 1fr;
+      gap: 0;
+    }
+
+    .move-row-num {
+      padding: 0.35rem 0.5rem 0.35rem 0;
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 0.68rem;
+      color: rgba(245,240,232,0.2);
+      display: flex;
+      align-items: center;
+      border-bottom: 1px solid rgba(255,255,255,0.03);
+    }
+
+    .move-cell {
+      padding: 0.35rem 0.6rem;
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 0.78rem;
+      color: var(--parchment);
+      cursor: pointer;
+      border-bottom: 1px solid rgba(255,255,255,0.03);
+      border-radius: 2px;
+      transition: all 0.1s;
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+    }
+
+    .move-cell:hover { background: var(--highlight); color: var(--ivory); }
+
+    .move-cell.active {
+      background: var(--active);
+      color: var(--accent-gold);
+      font-weight: 500;
+    }
+
+    .move-cell .move-san { }
+
+    /* ── Chessboard ── */
+    .board-area {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-start;
+      padding: 1rem 1.5rem 0.75rem 1.75rem;
+      background: rgba(26, 22, 18, 0.4);
+      overflow-y: auto;
+      flex-shrink: 0;
+      width: auto;
+    }
+
+    .board-and-coords {
+      position: relative;
+      display: inline-flex;
+      flex-direction: column;
+      gap: 0;
+    }
+
+    .board-rank-coords {
+      position: absolute;
+      left: -16px;
+      top: 0;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .board-coord-r {
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 0.55rem;
+      color: rgba(245,240,232,0.3);
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      padding-right: 3px;
+    }
+
+    .board-file-coords {
+      display: grid;
+      grid-template-columns: repeat(8, var(--sq, 48px));
+      margin-top: 3px;
+    }
+
+    .board-coord-f {
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 0.55rem;
+      color: rgba(245,240,232,0.3);
+      text-align: center;
+    }
+
+    .chessboard {
+      display: grid;
+      grid-template-columns: repeat(8, var(--sq, 48px));
+      grid-template-rows: repeat(8, var(--sq, 48px));
+      border: 2px solid var(--border);
+      box-shadow: 0 4px 24px rgba(0,0,0,0.6);
+    }
+
+    .sq {
+      width: var(--sq, 48px);
+      height: var(--sq, 48px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .sq.light { background: var(--white-sq); }
+    .sq.dark  { background: var(--black-sq); }
+    .sq.hl-from.light { background: rgba(255, 196, 0, 0.6); }
+    .sq.hl-from.dark  { background: rgba(210, 155, 0, 0.7); }
+    .sq.hl-to.light   { background: rgba(255, 196, 0, 0.85); }
+    .sq.hl-to.dark    { background: rgba(210, 155, 0, 0.95); }
+
+    .piece {
+      width: 90%;
+      height: 90%;
+      user-select: none;
+      pointer-events: none;
+      display: block;
+    }
+
+    /* Result bar */
+    .result-bar {
+      padding: 0.75rem 2rem;
+      border-top: 1px solid rgba(255,255,255,0.06);
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      background: rgba(26, 22, 18, 0.8);
+    }
+
+    .result-badge {
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 0.8rem;
+      font-weight: 500;
+      padding: 0.3rem 0.8rem;
+      border-radius: 2px;
+      letter-spacing: 0.05em;
+    }
+
+    .result-badge.white-win { background: rgba(245,240,232,0.12); color: var(--ivory); }
+    .result-badge.black-win { background: rgba(42,34,24,0.8); color: var(--parchment); border: 1px solid rgba(255,255,255,0.1); }
+    .result-badge.draw { background: rgba(201,147,42,0.12); color: var(--accent-gold); }
+
+    .result-text {
+      font-size: 0.78rem;
+      color: var(--parchment);
+      font-style: italic;
+    }
+
+    /* Status messages */
+    .status-bar {
+      padding: 0.6rem 1.5rem;
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 0.7rem;
+      border-top: 1px solid rgba(255,255,255,0.05);
+    }
+
+    .status-bar.loading { color: var(--accent-gold); }
+    .status-bar.error { color: #c0392b; }
+    .status-bar.success { color: #27ae60; }
+
+    /* Loading spinner */
+    .spinner {
+      display: inline-block;
+      width: 10px;
+      height: 10px;
+      border: 1.5px solid rgba(201,147,42,0.3);
+      border-top-color: var(--accent-gold);
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      margin-right: 0.5rem;
+      vertical-align: middle;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* Audio loading indicator */
+    .audio-loading {
+      display: flex;
+      align-items: center;
+      gap: 3px;
+      padding: 0.75rem 2rem;
+      background: rgba(26,22,18,0.5);
+    }
+
+    .audio-bar {
+      width: 3px;
+      background: var(--accent-gold);
+      border-radius: 2px;
+      animation: audioBar 0.8s ease-in-out infinite;
+    }
+
+    .audio-bar:nth-child(1) { height: 8px; animation-delay: 0s; }
+    .audio-bar:nth-child(2) { height: 14px; animation-delay: 0.1s; }
+    .audio-bar:nth-child(3) { height: 10px; animation-delay: 0.2s; }
+    .audio-bar:nth-child(4) { height: 18px; animation-delay: 0.15s; }
+    .audio-bar:nth-child(5) { height: 12px; animation-delay: 0.05s; }
+
+    @keyframes audioBar {
+      0%, 100% { transform: scaleY(0.4); opacity: 0.5; }
+      50% { transform: scaleY(1); opacity: 1; }
+    }
+
+    audio { display: none; }
+
+    @media (max-width: 768px) {
+      main { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
+      .sidebar { max-height: 50vh; overflow-y: auto; }
+    }
+  </style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <span class="logo-piece">♟</span>
+    <div class="logo">Chess <span>Narrator</span></div>
+    <p>PGN · Text to Speech · Game Analysis</p>
+  </header>
+
+  <main>
+    <!-- Sidebar -->
+    <aside class="sidebar">
+      <!-- Upload -->
+      <div class="sidebar-section">
+        <h3>Load Game</h3>
+        <div class="upload-zone" id="uploadZone">
+          <input type="file" id="fileInput" accept=".pgn" />
+          <div class="upload-icon">♜</div>
+          <p><strong>Drop PGN file here</strong><br/>or click to browse</p>
+        </div>
+      </div>
+
+      <!-- Paste PGN -->
+      <div class="sidebar-section">
+        <h3>Paste PGN</h3>
+        <textarea class="paste-area" id="pgnPaste" placeholder="[Event &quot;...&quot;]&#10;[White &quot;...&quot;]&#10;[Black &quot;...&quot;]&#10;&#10;1. e4 e5 2. Nf3 ..."></textarea>
+      </div>
+
+      <!-- Sample games -->
+      <div class="sidebar-section">
+        <h3>Sample Games</h3>
+        <div class="sample-list" id="sampleList">
+          <div class="no-samples">Loading samples…</div>
+        </div>
+      </div>
+
+      <!-- Voice -->
+      <div class="sidebar-section">
+        <h3>Narrator Voice</h3>
+        <select id="voiceSelect" class="paste-area" style="min-height:unset;height:2.4rem;resize:none;cursor:pointer;color:#111;background:#fff;">
+          <option value="">Loading voices…</option>
+        </select>
+        <div style="margin-top:0.6rem;display:flex;align-items:center;gap:0.5rem;">
+          <label style="font-family:'IBM Plex Mono',monospace;font-size:0.65rem;color:rgba(245,240,232,0.4);text-transform:uppercase;letter-spacing:0.1em;white-space:nowrap;">Speed</label>
+          <input type="range" id="voiceRate" min="0.6" max="1.6" step="0.1" value="0.9"
+            style="flex:1;accent-color:var(--accent-gold);cursor:pointer;" />
+          <span id="voiceRateLabel" style="font-family:'IBM Plex Mono',monospace;font-size:0.68rem;color:var(--accent-gold);min-width:2rem;text-align:right;">0.9×</span>
+        </div>
+        <button id="previewVoiceBtn" style="margin-top:0.5rem;width:100%;background:transparent;border:1px solid rgba(255,255,255,0.1);border-radius:3px;color:var(--parchment);font-family:'IBM Plex Mono',monospace;font-size:0.68rem;padding:0.4rem;cursor:pointer;transition:all 0.15s;"
+          onmouseover="this.style.borderColor='rgba(201,147,42,0.4)'" onmouseout="this.style.borderColor='rgba(255,255,255,0.1)'">
+          ▷ Preview voice
+        </button>
+        <div style="margin-top:0.5rem;font-size:0.65rem;color:rgba(245,240,232,0.25);font-family:'IBM Plex Mono',monospace;">
+          Natural voices recommended
+        </div>
+      </div>
+
+      <!-- Load button -->
+      <div class="sidebar-section">
+        <button class="load-btn" id="loadBtn" disabled>▶ Load Pasted PGN</button>
+        <div id="statusBar" style="margin-top:0.75rem;"></div>
+      </div>
+    </aside>
+
+    <!-- Content -->
+    <section class="content" id="content">
+      <div class="empty-state" id="emptyState">
+        <div class="empty-icon">♛</div>
+        <h2>Select a game to narrate</h2>
+        <p>Upload a PGN file, paste notation, or choose a sample</p>
+      </div>
+
+      <div class="game-view" id="gameView" style="display:none;">
+        <div class="game-header">
+          <div class="players">
+            <div class="player">
+              <div class="player-color white"></div>
+              <span class="player-name" id="whitePlayer">—</span>
+            </div>
+            <span class="vs">vs</span>
+            <div class="player">
+              <div class="player-color black"></div>
+              <span class="player-name" id="blackPlayer">—</span>
+            </div>
+          </div>
+          <div class="game-meta" id="gameMeta"></div>
+        </div>
+
+        <div class="playback-bar">
+          <button class="nav-btn" id="prevBtn" title="Previous move">◀</button>
+          <button class="play-btn" id="playBtn" title="Play narration">▶</button>
+          <button class="nav-btn" id="nextBtn" title="Next move">▶</button>
+          <div class="progress-track" id="progressTrack">
+            <div class="progress-fill" id="progressFill" style="width:0%"></div>
+          </div>
+          <span class="move-counter" id="moveCounter">0 / 0</span>
+          <select class="playback-speed" id="speedSelect">
+            <option value="3000">Slow</option>
+            <option value="1800" selected>Normal</option>
+            <option value="900">Fast</option>
+            <option value="400">Rapid</option>
+          </select>
+        </div>
+
+        <div class="now-playing" id="nowPlaying" style="opacity:0;">
+          <div class="now-playing-dot"></div>
+          <span class="now-playing-label">Now:</span>
+          <span class="now-playing-text" id="nowPlayingText"></span>
+        </div>
+
+        <div class="game-body">
+          <div class="board-area" id="boardArea">
+            <div class="board-and-coords" id="boardAndCoords">
+              <div class="board-rank-coords" id="rankCoords"></div>
+              <div class="chessboard" id="chessboard"></div>
+              <div class="board-file-coords" id="fileCoords"></div>
+            </div>
+          </div>
+
+          <div class="moves-container">
+            <div class="moves-grid" id="movesGrid"></div>
+          </div>
+        </div>
+
+        <div class="result-bar" id="resultBar" style="display:none;"></div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<audio id="audioPlayer"></audio>
+
+<script>
+const API = '';  // always use same origin — Nginx proxies /api/ to backend
+
+let gameData = null;
+let currentMoveIndex = -1;
+let selectedVoice = 'jenny';
+let isPlaying = false;
+let playTimer = null;
+
+const audio = document.getElementById('audioPlayer');
+const loadBtn = document.getElementById('loadBtn');
+const statusBar = document.getElementById('statusBar');
+
+// ── Load samples ──
+async function loadSamples() {
+  try {
+    const res = await fetch(`${API}/api/samples`);
+    const data = await res.json();
+    const list = document.getElementById('sampleList');
+    if (!data.samples || data.samples.length === 0) {
+      list.innerHTML = '<div class="no-samples">No sample games found</div>';
+      return;
+    }
+    list.innerHTML = '';
+    data.samples.forEach(name => {
+      const btn = document.createElement('button');
+      btn.className = 'sample-btn';
+      btn.textContent = name.replace('.pgn', '').replace(/_/g, ' ');
+      btn.title = name;
+      btn.onclick = () => loadSample(name);
+      list.appendChild(btn);
+    });
+  } catch (e) {
+    document.getElementById('sampleList').innerHTML = '<div class="no-samples">Could not reach server</div>';
+  }
+}
+
+// ── File input ──
+document.getElementById('fileInput').addEventListener('change', e => {
+  const file = e.target.files[0];
+  if (file) loadFile(file);
+});
+
+// Drag & drop
+const zone = document.getElementById('uploadZone');
+zone.addEventListener('dragover', e => { e.preventDefault(); zone.classList.add('drag-over'); });
+zone.addEventListener('dragleave', () => zone.classList.remove('drag-over'));
+zone.addEventListener('drop', e => {
+  e.preventDefault();
+  zone.classList.remove('drag-over');
+  const file = e.dataTransfer.files[0];
+  if (file) loadFile(file);
+});
+
+// Paste area — show Load button when there's content
+document.getElementById('pgnPaste').addEventListener('input', e => {
+  loadBtn.disabled = !e.target.value.trim();
+});
+
+// Load button — only used for pasted PGN now
+loadBtn.addEventListener('click', () => {
+  const pgn = document.getElementById('pgnPaste').value.trim();
+  if (pgn) loadPGN({ pgn });
+});
+
+
+
+// ── Loaders ──
+async function loadFile(file) {
+  const fd = new FormData();
+  fd.append('file', file);
+  showStatus(`<span class="spinner"></span>Loading ${file.name}…`, 'loading');
+  await loadPGN(fd, true);
+}
+
+async function loadSample(name) {
+  showStatus(`<span class="spinner"></span>Loading ${name.replace('.pgn','').replace(/_/g,' ')}…`, 'loading');
+  await loadPGN({ sample: name });
+}
+
+async function loadPGN(bodyData, isFormData = false) {
+  stopPlayback();
+  try {
+    let res;
+    if (isFormData) {
+      res = await fetch(`${API}/api/parse`, { method: 'POST', body: bodyData });
+    } else {
+      res = await fetch(`${API}/api/parse`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(bodyData),
+      });
+    }
+    if (!res.ok) {
+      const err = await res.json();
+      throw new Error(err.error || 'Parse failed');
+    }
+    gameData = await res.json();
+    currentMoveIndex = -1;
+    renderGame();
+    showStatus(`✓ ${gameData.total_moves} moves — press ▶ to narrate`, 'success');
+  } catch (e) {
+    showStatus(`✗ ${e.message}`, 'error');
+  }
+}
+
+
+// ── Render game ──
+function renderGame() {
+  document.getElementById('emptyState').style.display = 'none';
+  document.getElementById('gameView').style.display = 'flex';
+
+  // Reset board to starting position
+  initBoard();
+
+  document.getElementById('whitePlayer').textContent = gameData.white;
+  document.getElementById('blackPlayer').textContent = gameData.black;
+
+  const meta = document.getElementById('gameMeta');
+  meta.innerHTML = '';
+  const metaItems = [
+    { label: 'Event', value: gameData.event },
+    { label: 'Site', value: gameData.site },
+    { label: 'Date', value: gameData.date },
+    { label: 'Round', value: gameData.round },
+  ];
+  metaItems.forEach(({ label, value }) => {
+    if (value) {
+      const span = document.createElement('span');
+      span.className = 'meta-item';
+      span.innerHTML = `<strong>${label}</strong>${value}`;
+      meta.appendChild(span);
+    }
+  });
+
+  // Render moves grid
+  const grid = document.getElementById('movesGrid');
+  grid.innerHTML = '';
+
+  let lastNum = null;
+  gameData.moves.forEach((move, idx) => {
+    if (move.color === 'white') {
+      // Number cell
+      const numCell = document.createElement('div');
+      numCell.className = 'move-row-num';
+      numCell.textContent = move.number + '.';
+      grid.appendChild(numCell);
+      lastNum = move.number;
+    }
+
+    const cell = document.createElement('div');
+    cell.className = 'move-cell';
+    cell.dataset.idx = idx;
+    cell.innerHTML = `<span class="move-san">${move.san}</span>`;
+    cell.onclick = () => jumpToMove(idx);
+    grid.appendChild(cell);
+
+    // If last move is white (game ends on white move), add empty black cell
+    if (idx === gameData.moves.length - 1 && move.color === 'white') {
+      const empty = document.createElement('div');
+      empty.className = 'move-cell';
+      grid.appendChild(empty);
+    }
+  });
+
+  // Result bar
+  const resultBar = document.getElementById('resultBar');
+  resultBar.style.display = 'flex';
+  resultBar.innerHTML = '';
+  const badge = document.createElement('span');
+  badge.className = 'result-badge ' + (
+    gameData.result === '1-0' ? 'white-win' :
+    gameData.result === '0-1' ? 'black-win' : 'draw'
+  );
+  badge.textContent = gameData.result;
+  resultBar.appendChild(badge);
+  const txt = document.createElement('span');
+  txt.className = 'result-text';
+  txt.textContent = gameData.result_speech;
+  resultBar.appendChild(txt);
+
+  updateUI();
+}
+
+// ── Playback ──
+document.getElementById('playBtn').addEventListener('click', () => {
+  if (isPlaying) stopPlayback();
+  else startPlayback();
+});
+
+document.getElementById('prevBtn').addEventListener('click', () => {
+  stopPlayback();
+  jumpToMove(Math.max(-1, currentMoveIndex - 1));
+});
+
+document.getElementById('nextBtn').addEventListener('click', () => {
+  stopPlayback();
+  const next = currentMoveIndex + 1;
+  if (next < gameData.moves.length) jumpToMove(next);
+});
+
+function startPlayback() {
+  if (!gameData) return;
+  // If we've reached the end, restart from the beginning
+  if (currentMoveIndex >= gameData.moves.length) {
+    currentMoveIndex = -1;
+    updateUI();
+  }
+  isPlaying = true;
+  document.getElementById('playBtn').classList.add('playing');
+  document.getElementById('playBtn').textContent = '⏸';
+  advanceAndSpeak();
+}
+
+function stopPlayback() {
+  isPlaying = false;
+  clearTimeout(playTimer);
+  synth.cancel();
+  document.getElementById('playBtn').classList.remove('playing');
+  document.getElementById('playBtn').textContent = '▶';
+}
+
+async function advanceAndSpeak() {
+  if (!isPlaying || !gameData) return;
+
+  // Speak intro once, then move to first move
+  if (currentMoveIndex === -1) {
+    setNowPlaying(gameData.intro);
+    await speakText(gameData.intro); // same pace as moves
+    if (!isPlaying) return;
+    currentMoveIndex = 0;  // advance past intro so we never repeat it
+    updateUI();
+    scrollToActive();
+    const move = gameData.moves[0];
+    if (!move) { stopPlayback(); return; }
+    setNowPlaying(move.san);
+    await speakText(move.spoken);
+    if (!isPlaying) return;
+    const delay = parseInt(document.getElementById('speedSelect').value);
+    playTimer = setTimeout(advanceAndSpeak, delay);
+    return;
+  }
+
+  const nextIdx = currentMoveIndex + 1;
+
+  if (nextIdx >= gameData.moves.length) {
+    // All moves done - speak result once and stop
+    setNowPlaying(gameData.result_speech);
+    await speakText(gameData.result_speech);
+    currentMoveIndex = gameData.moves.length; // mark as finished so replay restarts
+    stopPlayback();
+    return;
+  }
+
+  currentMoveIndex = nextIdx;
+  updateUI();
+  scrollToActive();
+
+  const move = gameData.moves[currentMoveIndex];
+  setNowPlaying(move.san);
+  await speakText(move.spoken);
+  if (!isPlaying) return;
+
+  const delay = parseInt(document.getElementById('speedSelect').value);
+  playTimer = setTimeout(advanceAndSpeak, delay);
+}
+
+// ── Web Speech API TTS ──
+const synth = window.speechSynthesis;
+let availableVoices = [];
+let voiceRate = 0.9;
+
+document.getElementById('voiceRate').addEventListener('input', e => {
+  voiceRate = parseFloat(e.target.value);
+  document.getElementById('voiceRateLabel').textContent = voiceRate.toFixed(1) + '×';
+});
+
+document.getElementById('previewVoiceBtn').addEventListener('click', () => {
+  const text = gameData ? gameData.white + ' versus ' + gameData.black : 'Knight to f three. Check.';
+  speakText(text);
+});
+
+function qualityLabel(v) {
+  if (v.name.includes('Online') || v.name.includes('Natural')) return '✨ ';
+  if (v.localService === false) return '⬆ ';
+  return '';
+}
+
+function populateVoiceSelect(voices) {
+  const select = document.getElementById('voiceSelect');
+  // Show ALL English voices — no filtering. Chrome on Mac may only have a few.
+  const engVoices = voices.filter(v => v.lang.startsWith('en'));
+  const otherVoices = voices.filter(v => !v.lang.startsWith('en'));
+
+  if (voices.length === 0) return;
+  select.innerHTML = '';
+
+  function addGroup(label, list) {
+    if (list.length === 0) return;
+    const g = document.createElement('optgroup');
+    g.label = label;
+    list.forEach(v => {
+      const o = document.createElement('option');
+      o.value = v.name;
+      const display = v.name
+        .replace('Microsoft ', '')
+        .replace(' Online (Natural) - English (United States)', ' 🇺🇸')
+        .replace(' Online (Natural) - English (United Kingdom)', ' 🇬🇧')
+        .replace(' Online (Natural) - English (Australia)', ' 🇦🇺')
+        .replace(' Online (Natural) - English (Canada)', ' 🇨🇦')
+        .replace(/ - English.*/, '');
+      o.textContent = qualityLabel(v) + display;
+      g.appendChild(o);
+    });
+    select.appendChild(g);
+  }
+
+  addGroup('English', engVoices);
+  addGroup('Other', otherVoices);
+
+  // Prefer female voices by default, fall back to any English, then anything
+  const femaleNames = /Samantha|Karen|Moira|Victoria|Fiona|Allison|Ava|Susan|Zira|Aria|Jenny|Sonia|Serena|Martha|Eva|Helena|Joanna|Hazel|Emily|Claire|Laura|Amelie|Sara|Nora|Tessa/i;
+  const preferred =
+    engVoices.find(v => femaleNames.test(v.name) && v.localService === false) ||
+    engVoices.find(v => femaleNames.test(v.name)) ||
+    engVoices[0] ||
+    voices[0];
+
+  if (preferred) {
+    select.value = preferred.name;
+    selectedVoice = preferred.name;
+  }
+}
+
+function loadVoices() {
+  const v = synth.getVoices();
+  if (v.length > 0) {
+    availableVoices = v;
+    populateVoiceSelect(v);
+  }
+}
+
+// Chrome populates voices async; poll until they appear
+synth.onvoiceschanged = loadVoices;
+loadVoices();
+let voicePollCount = 0;
+const voicePoll = setInterval(() => {
+  const v = synth.getVoices();
+  if (v.length > 0) {
+    availableVoices = v;
+    populateVoiceSelect(v);
+    clearInterval(voicePoll);
+  }
+  if (++voicePollCount > 30) clearInterval(voicePoll);
+}, 200);
+
+document.getElementById('voiceSelect').addEventListener('change', e => {
+  selectedVoice = e.target.value;
+});
+
+function speakText(text, rate) {
+  return new Promise((resolve) => {
+    synth.cancel();
+    const utt = new SpeechSynthesisUtterance(text);
+    utt.rate = rate !== undefined ? rate : voiceRate;
+    utt.pitch = 1.0;
+    utt.volume = 1.0;
+    const voice = availableVoices.find(v => v.name === selectedVoice);
+    if (voice) utt.voice = voice;
+    utt.onend = () => resolve();
+    utt.onerror = () => resolve();
+    synth.speak(utt);
+  });
+}
+
+function jumpToMove(idx) {
+  stopPlayback();
+  currentMoveIndex = idx;
+  updateUI();
+  scrollToActive();
+  if (idx >= 0 && idx < gameData.moves.length) {
+    const move = gameData.moves[idx];
+    setNowPlaying(move.san);
+    speakText(move.spoken);
+  }
+}
+
+function setNowPlaying(text) {
+  const np = document.getElementById('nowPlaying');
+  np.style.opacity = '1';
+  document.getElementById('nowPlayingText').textContent = text;
+}
+
+function updateUI() {
+  if (!gameData) return;
+  const total = gameData.moves.length;
+  const cur = currentMoveIndex + 1;
+  document.getElementById('moveCounter').textContent = `${Math.max(0, cur)} / ${total}`;
+  const pct = total > 0 ? (Math.max(0, cur) / total) * 100 : 0;
+  document.getElementById('progressFill').style.width = pct + '%';
+
+  document.querySelectorAll('.move-cell').forEach(cell => {
+    cell.classList.toggle('active', parseInt(cell.dataset.idx) === currentMoveIndex);
+  });
+
+  document.getElementById('prevBtn').disabled = currentMoveIndex < 0;
+  document.getElementById('nextBtn').disabled = currentMoveIndex >= gameData.moves.length - 1;
+
+  buildBoardPositions();
+  renderBoard();
+}
+
+function scrollToActive() {
+  const active = document.querySelector('.move-cell.active');
+  if (active) active.scrollIntoView({ block: 'center', behavior: 'smooth' });
+}
+
+// Progress track click
+document.getElementById('progressTrack').addEventListener('click', e => {
+  if (!gameData) return;
+  const rect = e.currentTarget.getBoundingClientRect();
+  const pct = (e.clientX - rect.left) / rect.width;
+  const idx = Math.round(pct * (gameData.moves.length - 1));
+  jumpToMove(idx);
+});
+
+// ── Chessboard ──
+// Use Wikimedia Commons cburnett piece set — high quality, properly colored, freely available
+const WM = 'https://upload.wikimedia.org/wikipedia/commons';
+const PIECE_URLS = {
+  wK: `${WM}/4/42/Chess_klt45.svg`,
+  wQ: `${WM}/1/15/Chess_qlt45.svg`,
+  wR: `${WM}/7/72/Chess_rlt45.svg`,
+  wB: `${WM}/b/b1/Chess_blt45.svg`,
+  wN: `${WM}/7/70/Chess_nlt45.svg`,
+  wP: `${WM}/4/45/Chess_plt45.svg`,
+  bK: `${WM}/f/f0/Chess_kdt45.svg`,
+  bQ: `${WM}/4/47/Chess_qdt45.svg`,
+  bR: `${WM}/f/ff/Chess_rdt45.svg`,
+  bB: `${WM}/9/98/Chess_bdt45.svg`,
+  bN: `${WM}/e/ef/Chess_ndt45.svg`,
+  bP: `${WM}/c/c7/Chess_pdt45.svg`,
+};
+
+function getPieceURL(code) {
+  return PIECE_URLS[code] || null;
+}
+
+const START_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR';
+
+function fenToBoard(fen) {
+  const board = Array(64).fill(null);
+  const rows = fen.split('/');
+  rows.forEach((row, ri) => {
+    let ci = 0;
+    for (const ch of row) {
+      if (ch >= '1' && ch <= '8') { ci += parseInt(ch); }
+      else {
+        const color = ch === ch.toUpperCase() ? 'w' : 'b';
+        board[ri * 8 + ci] = color + ch.toUpperCase();
+        ci++;
+      }
+    }
+  });
+  return board;
+}
+
+function uciToIndices(uci) {
+  const fileMap = { a:0, b:1, c:2, d:3, e:4, f:5, g:6, h:7 };
+  const from = (8 - parseInt(uci[1])) * 8 + fileMap[uci[0]];
+  const to   = (8 - parseInt(uci[3])) * 8 + fileMap[uci[2]];
+  const promo = uci[4] ? uci[4].toUpperCase() : null;
+  return { from, to, promo };
+}
+
+function applyMove(board, uci) {
+  const b = [...board];
+  const { from, to, promo } = uciToIndices(uci);
+  const piece = b[from];
+  if (!piece) return b;
+  const color = piece[0];
+
+  // Castling: move rook too
+  if (piece[1] === 'K') {
+    if (from === 4 && to === 6)  { b[5] = b[7]; b[7] = null; }  // white O-O
+    if (from === 4 && to === 2)  { b[3] = b[0]; b[0] = null; }  // white O-O-O
+    if (from === 60 && to === 62){ b[61] = b[63]; b[63] = null; } // black O-O
+    if (from === 60 && to === 58){ b[59] = b[56]; b[56] = null; } // black O-O-O
+  }
+
+  // En passant: remove captured pawn
+  if (piece[1] === 'P') {
+    const fromFile = from % 8, toFile = to % 8;
+    if (fromFile !== toFile && b[to] === null) {
+      // captured pawn is on same rank as 'from', same file as 'to'
+      b[from - (from % 8) + toFile] = null;
+    }
+  }
+
+  b[to] = promo ? color + promo : piece;
+  b[from] = null;
+  return b;
+}
+
+let boardState = fenToBoard(START_FEN);
+let lastFrom = null;
+let lastTo = null;
+
+function buildBoardPositions() {
+  // Build positions from start up to currentMoveIndex
+  let b = fenToBoard(START_FEN);
+  lastFrom = null;
+  lastTo = null;
+  if (gameData && currentMoveIndex >= 0) {
+    for (let i = 0; i <= currentMoveIndex; i++) {
+      const uci = gameData.moves[i].uci;
+      const { from, to } = uciToIndices(uci);
+      b = applyMove(b, uci);
+      if (i === currentMoveIndex) { lastFrom = from; lastTo = to; }
+    }
+  }
+  boardState = b;
+}
+
+function renderBoard() {
+  const board = document.getElementById('chessboard');
+  const rankCoords = document.getElementById('rankCoords');
+  const fileCoords = document.getElementById('fileCoords');
+  const boardArea  = document.getElementById('boardArea');
+  if (!board) return;
+
+  // Compute square size to fit available height
+  const availH = boardArea.clientHeight || 400;
+  const availW = boardArea.clientWidth  || 400;
+  const maxFromH = Math.floor((availH - 40) / 8); // 40px = padding + coord row
+  const maxFromW = Math.floor((availW - 48) / 8); // 48px = left padding + rank coords
+  const sq = Math.max(36, Math.min(56, maxFromH, maxFromW));
+
+  // Apply sq size via CSS custom property
+  board.style.setProperty('--sq', sq + 'px');
+  board.style.gridTemplateColumns = `repeat(8, ${sq}px)`;
+  board.style.gridTemplateRows    = `repeat(8, ${sq}px)`;
+  fileCoords.style.gridTemplateColumns = `repeat(8, ${sq}px)`;
+
+  board.innerHTML = '';
+  rankCoords.innerHTML = '';
+  fileCoords.innerHTML = '';
+
+  for (let r = 8; r >= 1; r--) {
+    const d = document.createElement('div');
+    d.className = 'board-coord-r';
+    d.textContent = r;
+    rankCoords.appendChild(d);
+  }
+
+  for (const f of ['a','b','c','d','e','f','g','h']) {
+    const d = document.createElement('div');
+    d.className = 'board-coord-f';
+    d.textContent = f;
+    fileCoords.appendChild(d);
+  }
+
+  for (let i = 0; i < 64; i++) {
+    const r = Math.floor(i / 8), c = i % 8;
+    const sq_el = document.createElement('div');
+    sq_el.className = 'sq ' + ((r + c) % 2 === 0 ? 'light' : 'dark');
+    sq_el.style.width  = sq + 'px';
+    sq_el.style.height = sq + 'px';
+    if (i === lastFrom) sq_el.classList.add('hl-from');
+    if (i === lastTo)   sq_el.classList.add('hl-to');
+
+    const piece = boardState[i];
+    if (piece) {
+      const url = getPieceURL(piece);
+      if (url) {
+        const img = document.createElement('img');
+        img.className = 'piece';
+        img.src = url;
+        img.style.width  = (sq * 0.88) + 'px';
+        img.style.height = (sq * 0.88) + 'px';
+        sq_el.appendChild(img);
+      }
+    }
+    board.appendChild(sq_el);
+  }
+}
+
+function initBoard() {
+  boardState = fenToBoard(START_FEN);
+  lastFrom = null;
+  lastTo = null;
+  renderBoard();
+}
+
+// Init board on page load
+initBoard();
+
+// Redraw board if panel resizes
+new ResizeObserver(() => { if (boardState) renderBoard(); })
+  .observe(document.getElementById('boardArea'));
+
+
+function showStatus(html, type) {
+  statusBar.innerHTML = html;
+  statusBar.className = `status-bar ${type}`;
+}
+
+// Init
+loadSamples();
+</script>
+</body>
+</html>
